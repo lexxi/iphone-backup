@@ -1,0 +1,46 @@
+# Externe Quellcode-Repositories
+/src/
+
+# Vertrauliche Konfiguration und Pairing-Dateien
+/config/
+*.plist
+*.pem
+*.key
+*.p12
+*.pfx
+.env
+.env.*
+
+# Backup-Daten
+/backups*/
+/backup/
+*.sqlite
+*.sqlite3
+*.db
+
+# Logs
+/logs/
+*.log
+
+# Python
+/.venv*/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Archive
+*.tar
+*.tar.gz
+*.zip
+*.bundle
+*:Zone.Identifier
+
+# Testdaten - vorerst komplett ausschliessen
+/tests/
+
+# Editor und Betriebssystem
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

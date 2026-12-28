@@ -1,0 +1,95 @@
+From 44756db0903cafd5afb5cbf5729ad7040f2416b5 Mon Sep 17 00:00:00 2001
+From: hamagharbi <160181780+hamagharbi@users.noreply.github.com>
+Date: Wed, 18 Nov 2026 01:11:16 +0100
+Subject: [PATCH] device: Don't rely on zero-length packets for client data
+
+When a packet sent to the device has a length that is a multiple of
+wMaxPacketSize, usb_send() follows it with a zero-length transfer so the
+device knows where the message ends. Some USB transports lose that ZLP.
+With usbipd-win forwarding the device into WSL2 (dorssel/usbipd-win#924)
+the zero-length transfer completes on the host but never reaches the
+device. The device then joins the packet to the next one and reports
+"message was too large (65536 bytes, max = 65535)" or "handleMuxInput
+expected 49152 bytes, received 53041", and the connection stalls.
+
+Client data is a byte stream, so when header plus payload would be a
+multiple of wMaxPacketSize, send the last byte as its own TCP segment.
+No ZLP is needed then. All other packets are sent as before.
+
+Fixes #247.
+---
+ src/device.c | 24 ++++++++++++++++++++++--
+ src/usb.c    |  5 +++++
+ src/usb.h    |  1 +
+ 3 files changed, 28 insertions(+), 2 deletions(-)
+
+diff --git a/src/device.c b/src/device.c
+index 5177f00..f7dbfd4 100644
+--- a/src/device.c
++++ b/src/device.c
+@@ -509,12 +509,32 @@ void device_client_process(int device_id, struct mux_client *client, short event
+ 			connection_teardown(conn);
+ 			return;
+ 		}
+-		res = send_tcp(conn, TH_ACK, conn->ob_buf, size);
++		// A USB transfer whose length is a multiple of wMaxPacketSize has to be
++		// followed by a zero-length packet (see usb_send). Some transports drop
++		// that ZLP (usbipd-win forwarding the device into WSL2), and the device
++		// then joins this packet to the next one until its buffer overflows:
++		// "message was too large (65536 bytes, max = 65535)".
++		// Send the last byte as its own segment so that no ZLP is needed.
++		int first = size;
++		int mps = usb_get_max_packet_size(conn->dev->usbdev);
++		int hdrlen = ((conn->dev->version < 2) ? 8 : sizeof(struct mux_header)) + sizeof(struct tcphdr);
++		if (size > 1 && mps > 0 && ((hdrlen + size) % mps) == 0) {
++			first = size - 1;
++		}
++		res = send_tcp(conn, TH_ACK, conn->ob_buf, first);
+ 		if(res < 0) {
+ 			connection_teardown(conn);
+ 			return;
+ 		}
+-		conn->tx_seq += size;
++		conn->tx_seq += first;
++		if (first < size) {
++			res = send_tcp(conn, TH_ACK, conn->ob_buf + first, size - first);
++			if(res < 0) {
++				connection_teardown(conn);
++				return;
++			}
++			conn->tx_seq += size - first;
++		}
+ 	}
+ 
+ 	update_connection(conn);
+diff --git a/src/usb.c b/src/usb.c
+index baecb90..a1a6c3c 100644
+--- a/src/usb.c
++++ b/src/usb.c
+@@ -971,6 +971,11 @@ uint64_t usb_get_speed(struct usb_device *dev)
+ 	return dev->speed;
+ }
+ 
++int usb_get_max_packet_size(struct usb_device *dev)
++{
++	return dev->wMaxPacketSize;
++}
++
+ void usb_get_fds(struct fdlist *list)
+ {
+ 	const struct libusb_pollfd **usbfds;
+diff --git a/src/usb.h b/src/usb.h
+index 4667c0f..0bcd63d 100644
+--- a/src/usb.h
++++ b/src/usb.h
+@@ -64,6 +64,7 @@ const char *usb_get_serial(struct usb_device *dev);
+ uint32_t usb_get_location(struct usb_device *dev);
+ uint16_t usb_get_pid(struct usb_device *dev);
+ uint64_t usb_get_speed(struct usb_device *dev);
++int usb_get_max_packet_size(struct usb_device *dev);
+ void usb_get_fds(struct fdlist *list);
+ int usb_get_timeout(void);
+ int usb_send(struct usb_device *dev, const unsigned char *buf, int length);
+-- 
+2.43.0
+
