@@ -3,7 +3,7 @@
 Lokale verschlüsselte iPhone-Backups unter Linux/WSL2
 mit direkter Speicherung auf einer Synology NAS.
 
-## Version 1.0.1 – Entwurf
+## Version 1.0.1
 
 Technischer Referenzstand: v1.0.0 (2026-12-28).
 

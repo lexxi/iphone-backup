@@ -1,6 +1,6 @@
 # iPhone Backup – Projektübersicht
 
-Dokumentationsversion: 1.0.1 (Entwurf)
+Dokumentationsversion: 1.0.1
 Stand: 2026-12-28
 Status: USB-Backup erfolgreich getestet
 

@@ -345,6 +345,19 @@ Logdatei:
 
 Ergebnis: PASS
 
+## Release-Verifikation v0.2.1
+
+Erfolgreicher Nachtest des bestehenden NAS-Backups
+mit verify_backup.py v0.2.1 aus dem Public-Repository.
+
+- Erwartete Dateien: 219540
+- Vorhandene Dateien: 219540
+- Fehlende Dateien: 0
+- Laufzeit: 14m 54.613s
+- Exit-Code: 0
+- Temporaere Datenbank entfernt
+- Backup-Dateien unveraendert
+
 ## Grenzen der Verifikation
 
 Die Manifest-Datenbank und die Existenz aller
